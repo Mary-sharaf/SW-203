@@ -10,6 +10,7 @@ from typing import Any, Dict, Optional
 from flask import Flask
 
 import config
+from controllers.course_controller import course_bp
 from controllers.home_controller import home_bp
 
 
@@ -26,6 +27,7 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
         app.config.update(test_config)
 
     app.register_blueprint(home_bp)
+    app.register_blueprint(course_bp)
     return app
 
 

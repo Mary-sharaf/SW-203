@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Course Offerings - Academic Planner{% endblock %}
+
+{% macro meeting_text(meeting) -%}
+  {%- if meeting.start_time and meeting.end_time -%}
+    {{ meeting.day }} {{ meeting.start_time }}-{{ meeting.end_time }}
+  {%- else -%}
+    {{ meeting.day }} (time not available)
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+  <h1>Course Offerings</h1>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      Course offerings could not be loaded. No data is shown to avoid outdated results.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    <form class="search-form" method="get" action="{{ url_for('courses.offerings') }}">
+      <div class="field">
+        <label for="term_id">Semester</label>
+        <select id="term_id" name="term_id" required>
+          <option value="">Select a semester</option>
+          {% for term in terms %}
+            <option value="{{ term.term_id }}"
+              {% if selected_term and selected_term.term_id == term.term_id %}selected{% endif %}>
+              {{ term.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="keyword">Course code or name (optional)</label>
+        <input id="keyword" name="keyword" type="search" maxlength="50"
+               value="{{ keyword }}" placeholder="e.g. CSAI201 or Data">
+      </div>
+      <button class="button" type="submit">Search</button>
+    </form>
+
+    {% if message %}
+      <p class="message message-{{ message[0] }}"
+         role="{{ 'alert' if message[0] == 'error' else 'status' }}">{{ message[1] }}</p>
+    {% endif %}
+
+    {% for offering in offerings %}
+      <section class="course">
+        <h2>{{ offering.code }} - {{ offering.name }}</h2>
+        <p class="course-credits">{{ offering.credit_hours }} credit hours</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Section</th><th>Meeting times</th><th>Enrolled / Capacity</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              {% for section in offering.sections %}
+                <tr>
+                  <td>{{ section.section_number }}</td>
+                  <td>
+                    {% for meeting in section.meetings %}
+                      {{ meeting_text(meeting) }}{% if not loop.last %}<br>{% endif %}
+                    {% else %}
+                      not available
+                    {% endfor %}
+                  </td>
+                  <td>
+                    {% if section.enrolled_count is none and section.max_capacity is none %}
+                      not available
+                    {% else %}
+                      {%- set enrolled = "not available" if section.enrolled_count is none else section.enrolled_count %}
+                      {%- set capacity = "not available" if section.max_capacity is none else section.max_capacity %}
+                      {{ enrolled }} / {{ capacity }}
+                    {% endif %}
+                  </td>
+                  <td>{{ section.status or "not available" }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    {% endfor %}
+  {% endif %}
+{% endblock %}
