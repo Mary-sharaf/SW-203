@@ -9,6 +9,11 @@
 <body>
   <header class="site-header">
     <a class="brand" href="{{ url_for('home.index') }}">Academic Course &amp; Schedule Planner</a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="{{ url_for('courses.offerings') }}">Course Offerings</a>
+      <a href="{{ url_for('prerequisites.check_page') }}">Prerequisite Check</a>
+      <a href="{{ url_for('gpa.estimate') }}">GPA Estimate</a>
+    </nav>
   </header>
 
   <p class="planning-notice" role="note">

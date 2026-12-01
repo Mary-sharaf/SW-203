@@ -10,7 +10,10 @@ from typing import Any, Dict, Optional
 from flask import Flask
 
 import config
+from controllers.course_controller import course_bp
+from controllers.gpa_controller import gpa_bp
 from controllers.home_controller import home_bp
+from controllers.prerequisite_controller import prerequisites_bp
 
 
 def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
@@ -22,12 +25,18 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
     )
     app.config["SECRET_KEY"] = config.SECRET_KEY
     app.config["DATA_DIR"] = config.DATA_DIR
+    app.config["DEMO_STUDENT_ID"] = config.DEMO_STUDENT_ID
     if test_config:
         app.config.update(test_config)
 
     app.register_blueprint(home_bp)
+    app.register_blueprint(course_bp)
+    app.register_blueprint(prerequisites_bp)
+    app.register_blueprint(gpa_bp)
     return app
 
 
 if __name__ == "__main__":
-    create_app().run(debug=True)
+    # Local development run only. TODO(remove when sign-in, FR-19, is merged): use sample
+    # student 1001 unless PLANNER_DEMO_STUDENT_ID chooses another one.
+    create_app({"DEMO_STUDENT_ID": config.DEMO_STUDENT_ID or 1001}).run(debug=True)

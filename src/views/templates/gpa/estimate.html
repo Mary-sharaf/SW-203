@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}GPA Estimate - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>GPA Estimate</h1>
+
+  {% if sign_in_required %}
+    <p class="message message-error" role="alert">Sign in to see the GPA estimate for your completed courses.</p>
+  {% elif load_failed %}
+    <div class="message message-error" role="alert">
+      The GPA could not be calculated because the course data could not be loaded. No GPA is shown.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% elif result.invalid %}
+    <p class="message message-error" role="alert">{{ result.message }}</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Record</th><th>Problem</th></tr></thead>
+        <tbody>
+          {% for item in result.invalid %}
+            <tr><td>{{ item.record }}</td><td>{{ item.reason }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif result.gpa is none %}
+    <p class="message message-info" role="status">{{ result.message }}</p>
+  {% else %}
+    <section class="gpa-summary" aria-live="polite">
+      <p class="gpa-value">Estimated GPA: <strong>{{ result.gpa }}</strong></p>
+      <p class="message message-notice" role="note">
+        This is an estimate calculated from the courses recorded in this planner.
+        It is not your official GPA.
+      </p>
+      <p class="hint">
+        {{ result.quality_points }} quality points / {{ result.total_credits }} credit hours,
+        rounded to 2 decimal places.
+      </p>
+    </section>
+
+    <h2>Courses included</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Course</th><th>Semester</th><th>Grade</th><th>Grade points</th><th>Credit hours</th></tr>
+        </thead>
+        <tbody>
+          {% for course in result.included %}
+            <tr>
+              <td>{{ course.code }} - {{ course.name }}</td>
+              <td>{{ course.term_name }}</td>
+              <td>{{ course.grade }}</td>
+              <td>{{ course.grade_points }}</td>
+              <td>{{ course.credit_hours }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr><th colspan="4">Total credit hours</th><th>{{ result.total_credits }}</th></tr>
+        </tfoot>
+      </table>
+    </div>
+
+    {% if result.excluded %}
+      <h2>Courses not included</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Course</th><th>Semester</th><th>Grade</th><th>Reason</th></tr></thead>
+          <tbody>
+            {% for course in result.excluded %}
+              <tr>
+                <td>{{ course.code }} - {{ course.name }}</td>
+                <td>{{ course.term_name }}</td>
+                <td>{{ course.grade }}</td>
+                <td>{{ course.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,27 @@
+{# Shared display helpers for course pages. #}
+
+{% macro meeting_text(meeting) -%}
+  {%- if meeting.start_time and meeting.end_time -%}
+    {{ meeting.day }} {{ meeting.start_time }}-{{ meeting.end_time }}
+  {%- else -%}
+    {{ meeting.day }} (time not available)
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro meeting_list(section) -%}
+  {%- for meeting in section.meetings -%}
+    {{ meeting_text(meeting) }}{% if not loop.last %}<br>{% endif %}
+  {%- else -%}
+    not available
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro capacity_text(section) -%}
+  {%- if section.enrolled_count is none and section.max_capacity is none -%}
+    not available
+  {%- else -%}
+    {%- set enrolled = "not available" if section.enrolled_count is none else section.enrolled_count -%}
+    {%- set capacity = "not available" if section.max_capacity is none else section.max_capacity -%}
+    {{ enrolled }} / {{ capacity }}
+  {%- endif -%}
+{%- endmacro %}

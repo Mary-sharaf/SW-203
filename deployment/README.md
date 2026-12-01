@@ -24,6 +24,10 @@
 
 5. Open http://127.0.0.1:5000 in a browser.
 
+Until sign-in (FR-19) is merged, `python src/app.py` acts as sample student 1001 from
+`src/data/completed_courses.csv`. To try another student, set `PLANNER_DEMO_STUDENT_ID`
+(for example `$env:PLANNER_DEMO_STUDENT_ID="1003"` for a student with no history).
+
 ## Run the tests
 
 ```

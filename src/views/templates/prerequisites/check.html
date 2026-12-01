@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block title %}Prerequisite Check - Academic Planner{% endblock %}
+
+{% set status_labels = {
+  "satisfied": "&#10003; Satisfied",
+  "not satisfied": "&#10007; Not satisfied",
+  "cannot be determined": "? Cannot be determined",
+} %}
+
+{% macro check_label(check) -%}
+  {%- if check.met is true -%}Met
+  {%- elif check.met is false -%}Not met
+  {%- else -%}Cannot be determined
+  {%- endif -%}
+{%- endmacro %}
+
+{% block content %}
+  <h1>Prerequisite Check</h1>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      The prerequisite check could not be completed. No result is shown.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    <form class="search-form" method="get" action="{{ url_for('prerequisites.check_page') }}">
+      <div class="field">
+        <label for="course">Course</label>
+        <select id="course" name="course" required>
+          <option value="">Select a course</option>
+          {% for course in courses %}
+            <option value="{{ course.code }}" {% if course.code == selected %}selected{% endif %}>
+              {{ course.code }} - {{ course.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button" type="submit">Check prerequisites</button>
+    </form>
+
+    {% if message %}
+      <p class="message message-{{ message[0] }}"
+         role="{{ 'alert' if message[0] == 'error' else 'status' }}">{{ message[1] }}</p>
+    {% endif %}
+
+    {% if result %}
+      <section class="result" aria-live="polite">
+        <h2>{{ result.course_code }} - {{ result.course_name }}</h2>
+        <p class="status status-{{ result.status | replace(' ', '-') }}">
+          {{ status_labels[result.status] | safe }}
+        </p>
+
+        {% if result.notice %}
+          <p class="message message-notice" role="status">{{ result.notice }}</p>
+        {% endif %}
+
+        {% if result.checks %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Prerequisite</th><th>Minimum grade</th><th>Your best grade</th><th>Result</th></tr>
+              </thead>
+              <tbody>
+                {% for check in result.checks %}
+                  <tr>
+                    <td>
+                      {% if check.code %}{{ check.code }} - {{ check.name }}
+                      {% else %}Course {{ check.course_id }} (details not available){% endif %}
+                    </td>
+                    <td>{{ check.min_grade or "not available" }}</td>
+                    <td>{{ check.best_grade or "none recorded" }}</td>
+                    <td>{{ check_label(check) }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <p class="hint">All listed prerequisites are required.</p>
+        {% else %}
+          <p>No prerequisites are required for this course.</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}
