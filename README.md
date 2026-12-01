@@ -29,7 +29,7 @@ src/          Source code
   models/       Model: CSV data access and business rules
   views/        View: HTML templates and static files
   controllers/  Controller: Flask routes
-  data/         CSV data files
+  data/         CSV data files (see src/data/README.md)
 tests/        Automated tests (pytest)
 deployment/   Setup and run instructions
 ```

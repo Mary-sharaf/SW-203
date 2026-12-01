@@ -1,0 +1,13 @@
+course_id,code,name,credit_hours
+1,MATH101,Calculus I,3
+2,MATH102,Calculus II,3
+3,CSAI101,Introduction to Programming,3
+4,CSAI102,Object-Oriented Programming,3
+5,CSAI201,Data Structures,3
+6,CSAI202,Algorithms,3
+7,CSAI203,Introduction to Software Engineering,3
+8,MATH201,Linear Algebra,3
+9,PHYS101,Physics I,4
+10,CSAI301,Machine Learning,3
+11,ENGL101,Academic English,2
+12,CSAI204,Databases,3

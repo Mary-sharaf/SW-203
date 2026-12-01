@@ -1,0 +1,11 @@
+course_id,prerequisite_course_id,min_grade
+2,1,C
+4,3,C
+5,4,C
+6,5,C
+6,1,D
+7,4,C
+8,1,C
+10,6,C
+10,8,C
+12,5,C
