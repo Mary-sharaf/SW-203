@@ -33,6 +33,20 @@ Each file has a header row. Column names follow the Phase 3 data dictionary.
 - An empty `min_grade`, or a prerequisite pointing to a course missing from `courses.csv`,
   makes that prerequisite "cannot be determined".
 
+## Rules for the GPA estimate (team decisions for SRS FR-05)
+
+- GPA = sum(grade points x credit hours) / sum(credit hours), using the scale above and the
+  course's `credit_hours` from `courses.csv`.
+- For a repeated course only the **latest** attempt (by term start date) counts. Earlier
+  attempts are listed as "not included". (The prerequisite check uses the best grade instead,
+  because it asks whether the student ever passed the course.)
+- The displayed GPA is rounded half-up to 2 decimal places: 3.125 shows as 3.13.
+- If any record has a grade off the scale, credit hours that are missing or not above 0, an
+  unknown course or term, a course with no code or name, or the same course twice in one
+  semester, no GPA is shown and those records are listed.
+- Damage to a file's structure (a missing column, or an id that is not a whole number) is a
+  data failure: the page shows an error with Retry and no result.
+
 ## Test cases built into the sample data
 
 | Case | Where |

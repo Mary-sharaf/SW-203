@@ -83,7 +83,10 @@ class CourseModel:
     def list_terms(self) -> List[Term]:
         rows = read_rows(self._data_dir, "terms.csv")
         try:
-            ordered = sorted(rows, key=lambda row: row["start_date"])
+            # term_id breaks ties so terms with the same start date keep a fixed order.
+            ordered = sorted(
+                rows, key=lambda row: (row["start_date"], to_int(row["term_id"], "term_id"))
+            )
             return [
                 Term(
                     term_id=to_int(row["term_id"], "term_id"),

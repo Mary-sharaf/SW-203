@@ -156,6 +156,14 @@ td {
 .status-not-satisfied { background: #fde2e2; color: #8a1111; }
 .status-cannot-be-determined { background: #fff4d6; color: #6b4a00; }
 
+.gpa-value {
+  font-size: 22px;
+}
+
+.gpa-value strong {
+  font-size: 32px;
+}
+
 .planning-notice {
   margin: 0;
   padding: 8px 24px;
