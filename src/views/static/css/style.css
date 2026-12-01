@@ -1,0 +1,30 @@
+body {
+  margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #1b2233;
+  background: #f6f7fb;
+}
+
+.site-header {
+  padding: 16px 24px;
+  background: #1f3a8a;
+}
+
+.site-header .brand {
+  color: #ffffff;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.planning-notice {
+  margin: 0;
+  padding: 8px 24px;
+  background: #fff4d6;
+  font-size: 14px;
+}
+
+.content {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+}
