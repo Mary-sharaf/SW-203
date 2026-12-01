@@ -14,7 +14,8 @@ from app import create_app  # noqa: E402
 
 @pytest.fixture
 def app() -> Flask:
-    return create_app({"TESTING": True})
+    # Student 1001 stands in for a signed-in student until sign-in (FR-19) is merged.
+    return create_app({"TESTING": True, "DEMO_STUDENT_ID": 1001})
 
 
 @pytest.fixture

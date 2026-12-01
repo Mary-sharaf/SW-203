@@ -22,6 +22,17 @@ Each file has a header row. Column names follow the Phase 3 data dictionary.
 | `prerequisites.csv` | course_id, prerequisite_course_id, min_grade | A course requires **all** of its listed prerequisites, each at the minimum letter grade. |
 | `completed_courses.csv` | student_id, course_id, term_id, grade | Completed-course history with letter grades. Used by FR-02 and FR-05. |
 
+## Rules for prerequisites and grades (team decisions for SRS FR-02)
+
+- Grades use the 4.0 scale: A 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0,
+  C- 1.7, D+ 1.3, D 1.0, F 0.0 (`src/models/grade_scale.py`). Any other grade is a data error.
+- A prerequisite is met when the student's **best** grade in that course is at or above
+  `min_grade`. A repeated course counts with its highest grade.
+- A student with no rows in `completed_courses.csv` gets "cannot be determined", because the
+  file cannot tell "no courses taken" from "history not entered" (SRS AC-02.4).
+- An empty `min_grade`, or a prerequisite pointing to a course missing from `courses.csv`,
+  makes that prerequisite "cannot be determined".
+
 ## Test cases built into the sample data
 
 | Case | Where |

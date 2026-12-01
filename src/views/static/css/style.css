@@ -139,6 +139,23 @@ td {
   white-space: nowrap;
 }
 
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.status {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-weight: bold;
+}
+
+.status-satisfied { background: #e2f4ea; color: #0b5e3a; }
+.status-not-satisfied { background: #fde2e2; color: #8a1111; }
+.status-cannot-be-determined { background: #fff4d6; color: #6b4a00; }
+
 .planning-notice {
   margin: 0;
   padding: 8px 24px;

@@ -1,5 +1,5 @@
 """Model for course offerings (FR-01): terms, courses, sections and meeting times."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Tuple
 
 from models.csv_store import (
@@ -48,6 +48,14 @@ class CourseOffering:
 
 
 @dataclass(frozen=True)
+class CourseSummary:
+    course_id: int
+    code: str
+    name: str
+    credit_hours: int
+
+
+@dataclass(frozen=True)
 class PrerequisiteInfo:
     course_id: int
     code: Optional[str]  # None when the course is missing from the catalog
@@ -86,6 +94,28 @@ class CourseModel:
             ]
         except (KeyError, TypeError) as error:
             raise DataSourceError("terms.csv is missing a column or value") from error
+
+    def list_courses(self) -> List[CourseSummary]:
+        """Every course in the catalog, sorted by code."""
+        try:
+            summaries = [
+                _build_summary(course_id, row) for course_id, row in self._load_courses().items()
+            ]
+        except KeyError as error:
+            raise DataSourceError("courses.csv is missing a column") from error
+        return sorted(summaries, key=lambda course: course.code)
+
+    def find_course(self, code: str) -> Optional[CourseSummary]:
+        """The catalog course with this code (any letter case), or None."""
+        wanted = code.strip().upper()
+        return next((c for c in self.list_courses() if c.code.upper() == wanted), None)
+
+    def get_prerequisites(self, course_id: int) -> Tuple[PrerequisiteInfo, ...]:
+        """Prerequisite rules of a course. Empty when none are recorded."""
+        try:
+            return self._load_prerequisites(course_id, self._load_courses())
+        except KeyError as error:
+            raise DataSourceError("A data file is missing a column") from error
 
     def get_offerings(self, term_id: int) -> List[CourseOffering]:
         """Courses with at least one non-cancelled section in the term, sorted by code."""
@@ -206,21 +236,34 @@ class CourseModel:
                 continue
             required_id = to_int(row["prerequisite_course_id"], "prerequisite_course_id")
             required = courses.get(required_id)
-            # Keyed by course id, so a duplicated row is listed once.
-            prerequisites.setdefault(
-                required_id,
-                PrerequisiteInfo(
-                    course_id=required_id,
-                    # A reference to a course missing from the catalog stays visible
-                    # with unknown code and name instead of being dropped (GR-1).
-                    code=to_required_text(required["code"], "course code") if required else None,
-                    name=to_required_text(required["name"], "course name") if required else None,
-                    min_grade=to_optional_text(row["min_grade"]),
-                ),
+            min_grade = to_optional_text(row["min_grade"])
+            existing = prerequisites.get(required_id)
+            if existing is not None:
+                # A repeated row is listed once. If the repeats disagree on the minimum
+                # grade, the rule is unclear, so its minimum grade is treated as unrecorded.
+                if existing.min_grade != min_grade:
+                    prerequisites[required_id] = replace(existing, min_grade=None)
+                continue
+            prerequisites[required_id] = PrerequisiteInfo(
+                course_id=required_id,
+                # A reference to a course missing from the catalog stays visible
+                # with unknown code and name instead of being dropped (GR-1).
+                code=to_required_text(required["code"], "course code") if required else None,
+                name=to_required_text(required["name"], "course name") if required else None,
+                min_grade=min_grade,
             )
         return tuple(
             sorted(prerequisites.values(), key=lambda p: (p.code is None, p.code or "", p.course_id))
         )
+
+
+def _build_summary(course_id: int, row: Dict[str, str]) -> CourseSummary:
+    return CourseSummary(
+        course_id=course_id,
+        code=to_required_text(row["code"], "course code"),
+        name=to_required_text(row["name"], "course name"),
+        credit_hours=to_int(row["credit_hours"], "credit_hours"),
+    )
 
 
 def _build_section(row: Dict[str, str], meetings: Dict[int, List[MeetingTime]]) -> Section:
