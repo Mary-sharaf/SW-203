@@ -1,9 +1,9 @@
-"""Controller for viewing course offerings (FR-01, UC-01)."""
+"""Controller for course offerings (FR-01, UC-01) and section details (FR-06, UC-06)."""
 import logging
 import re
 from typing import Any, List, Optional, Tuple
 
-from flask import Blueprint, current_app, render_template, request
+from flask import Blueprint, current_app, render_template, request, url_for
 
 from models.course_model import CourseModel, CourseOffering, Term
 from models.csv_store import DataSourceError
@@ -67,11 +67,55 @@ def _render_results(
     return _render(terms, offerings=matches, **context)
 
 
-def _find_term(terms: List[Term], raw_term_id: str) -> Optional[Term]:
+@course_bp.route("/sections/<section_id>")
+def section_details(section_id: str) -> Tuple[str, int]:
+    """Show one section with its course details and prerequisites (FR-06, UC-06)."""
+    back_url = _results_url(request.args.get("term_id", ""), request.args.get("keyword", ""))
+    parsed_id = _parse_id(section_id)
+    if parsed_id is None:
+        return _render_details(back_url, not_found=True, status=404)
+
+    try:
+        details = CourseModel(current_app.config["DATA_DIR"]).get_section_details(parsed_id)
+    except DataSourceError:
+        logger.exception("Section details could not be loaded")
+        return _render_details(back_url, load_failed=True, status=500)
+
+    if details is None:
+        return _render_details(back_url, not_found=True, status=404)
+    return _render_details(back_url, details=details)
+
+
+def _results_url(raw_term_id: str, keyword: str) -> str:
+    """Link back to the offerings results the student came from, keeping valid filters."""
+    term_id = _parse_id(raw_term_id)
+    valid_keyword = keyword if keyword.strip() and _is_valid_keyword(keyword) else None
+    return url_for("courses.offerings", term_id=term_id, keyword=valid_keyword)
+
+
+def _render_details(back_url: str, status: int = 200, **context: Any) -> Tuple[str, int]:
+    page = render_template(
+        "courses/section_details.html",
+        details=context.get("details"),
+        not_found=context.get("not_found", False),
+        load_failed=context.get("load_failed", False),
+        back_url=back_url,
+        retry_url=request.full_path,
+    )
+    return page, status
+
+
+def _parse_id(raw_id: str) -> Optional[int]:
+    """Return a positive whole-number id, or None for anything else."""
     # isascii() rejects digit-like characters such as "²" that int() cannot read.
-    if not (raw_term_id.isascii() and raw_term_id.isdigit()):
+    if not (raw_id.isascii() and raw_id.isdigit()):
         return None
-    term_id = int(raw_term_id)
+    value = int(raw_id)
+    return value if value > 0 else None
+
+
+def _find_term(terms: List[Term], raw_term_id: str) -> Optional[Term]:
+    term_id = _parse_id(raw_term_id)
     return next((term for term in terms if term.term_id == term_id), None)
 
 

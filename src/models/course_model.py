@@ -47,6 +47,25 @@ class CourseOffering:
     sections: Tuple[Section, ...]
 
 
+@dataclass(frozen=True)
+class PrerequisiteInfo:
+    course_id: int
+    code: Optional[str]  # None when the course is missing from the catalog
+    name: Optional[str]
+    min_grade: Optional[str]  # None when not recorded
+
+
+@dataclass(frozen=True)
+class SectionDetails:
+    course_id: int
+    code: str
+    name: str
+    credit_hours: int
+    term_name: str
+    section: Section
+    prerequisites: Tuple[PrerequisiteInfo, ...]
+
+
 class CourseModel:
     """Reads the catalog CSV files. It never changes them (SRS GR-3)."""
 
@@ -80,6 +99,44 @@ class CourseModel:
         except KeyError as error:
             raise DataSourceError("A data file is missing a column") from error
         return sorted(offerings, key=lambda offering: offering.code)
+
+    def get_section_details(self, section_id: int) -> Optional[SectionDetails]:
+        """One section with its course, term and prerequisites (FR-06), or None if unknown."""
+        try:
+            # Compare the raw text first, so a malformed row for another section
+            # does not stop this section's details from loading.
+            wanted = str(section_id)
+            row = next(
+                (
+                    item
+                    for item in read_rows(self._data_dir, "sections.csv")
+                    if (item["section_id"] or "").strip() == wanted
+                ),
+                None,
+            )
+            if row is None:
+                return None
+            return self._build_details(row)
+        except KeyError as error:
+            raise DataSourceError("A data file is missing a column") from error
+
+    def _build_details(self, row: Dict[str, str]) -> SectionDetails:
+        courses = self._load_courses()
+        course_id = to_int(row["course_id"], "course_id")
+        term_id = to_int(row["term_id"], "term_id")
+        course = courses.get(course_id)
+        term = next((t for t in self.list_terms() if t.term_id == term_id), None)
+        if course is None or term is None:
+            raise DataSourceError("Section refers to an unknown course or term")
+        return SectionDetails(
+            course_id=course_id,
+            code=to_required_text(course["code"], "course code"),
+            name=to_required_text(course["name"], "course name"),
+            credit_hours=to_int(course["credit_hours"], "credit_hours"),
+            term_name=term.name,
+            section=_build_section(row, self._load_meetings()),
+            prerequisites=self._load_prerequisites(course_id, courses),
+        )
 
     @staticmethod
     def filter_offerings(offerings: List[CourseOffering], keyword: str) -> List[CourseOffering]:
@@ -132,22 +189,51 @@ class CourseModel:
         meetings = self._load_meetings()
         sections: Dict[int, List[Section]] = {}
         for row in read_rows(self._data_dir, "sections.csv"):
-            status = to_optional_text(row["status"])
-            status = status.upper() if status else None
-            if to_int(row["term_id"], "term_id") != term_id or status == CANCELLED_STATUS:
+            if to_int(row["term_id"], "term_id") != term_id:
                 continue
-            section_id = to_int(row["section_id"], "section_id")
-            sections.setdefault(to_int(row["course_id"], "course_id"), []).append(
-                Section(
-                    section_id=section_id,
-                    section_number=to_required_text(row["section_number"], "section_number"),
-                    max_capacity=to_optional_int(row["max_capacity"], "max_capacity"),
-                    enrolled_count=to_optional_int(row["enrolled_count"], "enrolled_count"),
-                    status=status,
-                    meetings=tuple(meetings.get(section_id, [])),
-                )
-            )
+            section = _build_section(row, meetings)
+            if section.status == CANCELLED_STATUS:
+                continue
+            sections.setdefault(to_int(row["course_id"], "course_id"), []).append(section)
         return sections
+
+    def _load_prerequisites(
+        self, course_id: int, courses: Dict[int, Dict[str, str]]
+    ) -> Tuple[PrerequisiteInfo, ...]:
+        prerequisites: Dict[int, PrerequisiteInfo] = {}
+        for row in read_rows(self._data_dir, "prerequisites.csv"):
+            if to_int(row["course_id"], "course_id") != course_id:
+                continue
+            required_id = to_int(row["prerequisite_course_id"], "prerequisite_course_id")
+            required = courses.get(required_id)
+            # Keyed by course id, so a duplicated row is listed once.
+            prerequisites.setdefault(
+                required_id,
+                PrerequisiteInfo(
+                    course_id=required_id,
+                    # A reference to a course missing from the catalog stays visible
+                    # with unknown code and name instead of being dropped (GR-1).
+                    code=to_required_text(required["code"], "course code") if required else None,
+                    name=to_required_text(required["name"], "course name") if required else None,
+                    min_grade=to_optional_text(row["min_grade"]),
+                ),
+            )
+        return tuple(
+            sorted(prerequisites.values(), key=lambda p: (p.code is None, p.code or "", p.course_id))
+        )
+
+
+def _build_section(row: Dict[str, str], meetings: Dict[int, List[MeetingTime]]) -> Section:
+    section_id = to_int(row["section_id"], "section_id")
+    status = to_optional_text(row["status"])
+    return Section(
+        section_id=section_id,
+        section_number=to_required_text(row["section_number"], "section_number"),
+        max_capacity=to_optional_int(row["max_capacity"], "max_capacity"),
+        enrolled_count=to_optional_int(row["enrolled_count"], "enrolled_count"),
+        status=status.upper() if status else None,
+        meetings=tuple(meetings.get(section_id, [])),
+    )
 
 
 def _section_sort_key(section: Section) -> Tuple[int, str]:

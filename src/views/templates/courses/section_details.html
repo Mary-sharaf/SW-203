@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "courses/_macros.html" import meeting_list, capacity_text %}
+
+{% block title %}Section Details - Academic Planner{% endblock %}
+
+{% block content %}
+  <p><a href="{{ back_url }}">&larr; Back to course offerings</a></p>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      Section details could not be loaded. No data is shown to avoid outdated results.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% elif not_found %}
+    <p class="message message-error" role="alert">
+      This section could not be found. It may have been removed. Return to the course offerings
+      and select a section again.
+    </p>
+  {% else %}
+    <h1>{{ details.code }} - {{ details.name }}</h1>
+
+    <dl class="details">
+      <dt>Credit hours</dt><dd>{{ details.credit_hours }}</dd>
+      <dt>Semester</dt><dd>{{ details.term_name }}</dd>
+      <dt>Section</dt><dd>{{ details.section.section_number }}</dd>
+      <dt>Meeting times</dt><dd>{{ meeting_list(details.section) }}</dd>
+      <dt>Enrolled / Capacity</dt><dd>{{ capacity_text(details.section) }}</dd>
+      <dt>Status</dt><dd>{{ details.section.status or "not available" }}</dd>
+    </dl>
+
+    <h2>Prerequisites</h2>
+    {% if details.prerequisites %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Course</th><th>Minimum grade</th></tr></thead>
+          <tbody>
+            {% for prerequisite in details.prerequisites %}
+              <tr>
+                <td>
+                  {% if prerequisite.code %}
+                    {{ prerequisite.code }} - {{ prerequisite.name }}
+                  {% else %}
+                    Course {{ prerequisite.course_id }} (details not available)
+                  {% endif %}
+                </td>
+                <td>{{ prerequisite.min_grade or "not available" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">All listed prerequisites are required.</p>
+    {% else %}
+      <p>No prerequisites are recorded for this course.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

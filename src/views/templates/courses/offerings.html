@@ -1,14 +1,7 @@
 {% extends "base.html" %}
+{% from "courses/_macros.html" import meeting_list, capacity_text %}
 
 {% block title %}Course Offerings - Academic Planner{% endblock %}
-
-{% macro meeting_text(meeting) -%}
-  {%- if meeting.start_time and meeting.end_time -%}
-    {{ meeting.day }} {{ meeting.start_time }}-{{ meeting.end_time }}
-  {%- else -%}
-    {{ meeting.day }} (time not available)
-  {%- endif -%}
-{%- endmacro %}
 
 {% block content %}
   <h1>Course Offerings</h1>
@@ -52,29 +45,23 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Section</th><th>Meeting times</th><th>Enrolled / Capacity</th><th>Status</th></tr>
+              <tr>
+                <th>Section</th><th>Meeting times</th><th>Enrolled / Capacity</th><th>Status</th>
+                <th><span class="visually-hidden">Details</span></th>
+              </tr>
             </thead>
             <tbody>
               {% for section in offering.sections %}
                 <tr>
                   <td>{{ section.section_number }}</td>
-                  <td>
-                    {% for meeting in section.meetings %}
-                      {{ meeting_text(meeting) }}{% if not loop.last %}<br>{% endif %}
-                    {% else %}
-                      not available
-                    {% endfor %}
-                  </td>
-                  <td>
-                    {% if section.enrolled_count is none and section.max_capacity is none %}
-                      not available
-                    {% else %}
-                      {%- set enrolled = "not available" if section.enrolled_count is none else section.enrolled_count %}
-                      {%- set capacity = "not available" if section.max_capacity is none else section.max_capacity %}
-                      {{ enrolled }} / {{ capacity }}
-                    {% endif %}
-                  </td>
+                  <td>{{ meeting_list(section) }}</td>
+                  <td>{{ capacity_text(section) }}</td>
                   <td>{{ section.status or "not available" }}</td>
+                  <td>
+                    <a href="{{ url_for('courses.section_details', section_id=section.section_id,
+                                        term_id=selected_term.term_id, keyword=keyword or None) }}"
+                       aria-label="Details of {{ offering.code }} section {{ section.section_number }}">Details</a>
+                  </td>
                 </tr>
               {% endfor %}
             </tbody>
