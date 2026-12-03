@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "courses/_macros.html" import meeting_list, capacity_text %}
+
+{% block title %}Schedule Builder - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>Schedule Builder</h1>
+
+  {% if sign_in_required %}
+    <p class="message message-error" role="alert">Sign in to build or update a proposed schedule.</p>
+  {% elif load_failed %}
+    <div class="message message-error" role="alert">
+      Schedule data could not be loaded. No data is shown to avoid outdated results.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    <form class="search-form" method="get" action="{{ url_for('schedule.builder') }}">
+      <div class="field">
+        <label for="term_id">Semester</label>
+        <select id="term_id" name="term_id" required>
+          <option value="">Select a semester</option>
+          {% for term in terms %}
+            <option value="{{ term.term_id }}"
+              {% if selected_term and selected_term.term_id == term.term_id %}selected{% endif %}>
+              {{ term.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button" type="submit">Load Semester</button>
+    </form>
+
+    {% if message %}
+      <p class="message message-{{ message[0] }}"
+         role="{{ 'alert' if message[0] == 'error' else 'status' }}">{{ message[1] }}</p>
+    {% endif %}
+
+    {% if selected_term and summary %}
+      <section aria-label="Validation Summary">
+        <h2>Validation status: {{ summary.status }}</h2>
+        <p class="hint">
+          Total credit hours:
+          {% if summary.incomplete_credits or summary.total_credits is none %}
+            not available
+          {% else %}
+            {{ summary.total_credits }}
+          {% endif %}
+        </p>
+
+        {% if summary.warnings %}
+          <ul class="message message-notice">
+            {% for warning in summary.warnings %}
+              <li><strong>{{ warning.kind }}:</strong> {{ warning.message }}</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="message message-info" role="status">No warnings or conflicts detected.</p>
+        {% endif %}
+      </section>
+
+      <section class="course" aria-label="Selected Sections">
+        <h2>Selected Sections ({{ selected_term.name }})</h2>
+        {% if sections %}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Course</th>
+                  <th>Section</th>
+                  <th>Meeting times</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for sec in sections %}
+                  <tr>
+                    <td>{{ sec.course_code }} - {{ sec.course_name }}</td>
+                    <td>{{ sec.section_number }}</td>
+                    <td>{{ meeting_list(sec) }}</td>
+                    <td>
+                      <form method="post" action="{{ url_for('schedule.update_plan') }}">
+                        <input type="hidden" name="term_id" value="{{ selected_term.term_id }}">
+                        <input type="hidden" name="section_id" value="{{ sec.section_id }}">
+                        <input type="hidden" name="action" value="remove">
+                        <button class="button" type="submit">Remove</button>
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p>No sections selected in this proposed schedule yet.</p>
+        {% endif %}
+      </section>
+
+      <section class="course" aria-label="Available Offerings">
+        <h2>Available Offerings ({{ selected_term.name }})</h2>
+        {% for offering in offerings %}
+          <section class="course">
+            <h3>{{ offering.code }} - {{ offering.name }}</h3>
+            <p class="course-credits">{{ offering.credit_hours }} credit hours</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Section</th>
+                    <th>Meeting times</th>
+                    <th>Enrolled / Capacity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for sec in offering.sections %}
+                    <tr>
+                      <td>{{ sec.section_number }}</td>
+                      <td>{{ meeting_list(sec) }}</td>
+                      <td>{{ capacity_text(sec) }}</td>
+                      <td>{{ sec.status or "not available" }}</td>
+                      <td>
+                        <form method="post" action="{{ url_for('schedule.update_plan') }}">
+                          <input type="hidden" name="term_id" value="{{ selected_term.term_id }}">
+                          <input type="hidden" name="section_id" value="{{ sec.section_id }}">
+                          <input type="hidden" name="action" value="add">
+                          <button class="button" type="submit">Add</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}
