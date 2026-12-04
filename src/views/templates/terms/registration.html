@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}My Registration - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>My Registration Window</h1>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      Your registration window could not be checked, so registration is shown as not allowed.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    <p class="hint">Earned credits: <strong>{{ earned_credits }}</strong>. Server time: {{ server_time }}.</p>
+
+    {% if results %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Term</th><th>Add/drop deadline</th><th>Can I register now?</th><th>Details</th></tr></thead>
+          <tbody>
+            {% for term, check in results %}
+              <tr>
+                <td>{{ term.name }}</td>
+                <td>{{ term.add_drop_deadline or "not available" }}</td>
+                <td>
+                  {% if check.allowed %}
+                    <span class="status status-satisfied">Yes</span>
+                  {% else %}
+                    <span class="status status-not-satisfied">No</span>
+                  {% endif %}
+                </td>
+                <td>{{ check.reason }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="message message-info" role="status">There are no upcoming terms.</p>
+    {% endif %}
+  {% endif %}
+{% endblock %}

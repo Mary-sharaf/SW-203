@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Access Denied - Academic Planner{% endblock %}
+
+{% block content %}
+  {% if status == 401 %}
+    <h1>Sign In Required</h1>
+    <p class="message message-error" role="alert">You need to sign in to open this page.</p>
+    <a class="button" href="{{ url_for('auth.sign_in', next=next_url) }}">Sign in</a>
+  {% elif status == 403 %}
+    <h1>Access Denied</h1>
+    <p class="message message-error" role="alert">
+      Your account does not have permission to open this page.
+    </p>
+  {% else %}
+    <h1>Not Available</h1>
+    <p class="message message-error" role="alert">
+      Access could not be checked because the permission data could not be loaded. Please try again later.
+    </p>
+  {% endif %}
+{% endblock %}

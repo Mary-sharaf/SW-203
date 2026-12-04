@@ -1,0 +1,6 @@
+role_code,role_name,description
+STUDENT,Student,Plans schedules and views their own records.
+ADVISOR,Academic Advisor,Reviews the records of assigned advisees.
+INSTRUCTOR,Instructor,Views the sections they teach.
+CHAIR,Department Chair,Manages terms and offerings of a department.
+ADMIN,System Administrator,Manages roles and permissions.

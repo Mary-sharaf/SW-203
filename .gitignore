@@ -4,3 +4,10 @@ __pycache__/
 venv/
 .venv/
 .env
+
+# Audit log written while the app runs (FR-19); created on first write
+src/data/audit_logs.csv
+
+# Saved schedules written while the app runs (FR-11); created on first save
+src/data/draft_schedules.csv
+src/data/draft_schedule_items.csv

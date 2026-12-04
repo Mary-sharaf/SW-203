@@ -49,3 +49,4 @@ More detail is in [deployment/README.md](deployment/README.md).
 - [Phase 2: Software Requirements Specification](docs/phase_2.pdf)
 - [Phase 3: Design Document](docs/Phase3%20Design%20Document.pdf)
 - [Phase 4: Member 1 traceability](docs/phase4/Member1_Traceability.md)
+- [Phase 5: Member 3 traceability](docs/phase5/Member3_Traceability.md)
