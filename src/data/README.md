@@ -22,6 +22,49 @@ Each file has a header row. Column names follow the Phase 3 data dictionary.
 | `prerequisites.csv` | course_id, prerequisite_course_id, min_grade | A course requires **all** of its listed prerequisites, each at the minimum letter grade. |
 | `completed_courses.csv` | student_id, course_id, term_id, grade | Completed-course history with letter grades. Used by FR-02 and FR-05. |
 
+## Files (owner: Member 4, FR-19 and FR-20)
+
+| File | Columns | Purpose |
+|---|---|---|
+| `users.csv` | user_id, email, password_hash, first_name, last_name, status, role_code | Accounts. Status is ACTIVE, INACTIVE or LOCKED; only ACTIVE accounts can sign in. Passwords are stored only as salted hashes (`werkzeug.security`). |
+| `roles.csv` | role_code, role_name, description | STUDENT, ADVISOR, INSTRUCTOR, CHAIR, ADMIN. |
+| `permissions.csv` | permission_id, resource, action, scope, description | What can be done. Scope is OWN, ADVISEES, DEPARTMENT or ALL. |
+| `role_permissions.csv` | role_code, permission_id | Which role holds which permission. Changed from the Access Control page. Anything not listed is denied. |
+| `audit_logs.csv` | occurred_at, user_id, event_type, entity_type, entity_id, details | Created on first write and not committed (`.gitignore`). Rows are only added. `occurred_at` is UTC ISO 8601. |
+| `add_drop_deadlines.csv` | term_id, add_drop_deadline | The add/drop deadline of each term (FR-20). Kept apart from `terms.csv` so Member 1's columns stay unchanged. |
+| `registration_windows.csv` | window_id, term_id, opens_at, closes_at, min_earned_credits, max_earned_credits | When registration opens and closes (`YYYY-MM-DD HH:MM`, server time) and for which earned credits. An empty maximum means no limit. |
+
+Term start and end dates are edited on the Terms page, which rewrites those two columns of
+`terms.csv` and keeps every other column as it is.
+
+### Test accounts (sample data only)
+
+| User id | Email | Password | Role |
+|---|---|---|---|
+| 1001 | student1001@planner.test | Student-1001 | STUDENT |
+| 1002 | student1002@planner.test | Student-1002 | STUDENT |
+| 1003 | student1003@planner.test | Student-1003 | STUDENT |
+| 2001 | advisor2001@planner.test | Advisor-2001 | ADVISOR |
+| 3001 | chair3001@planner.test | Chair-3001 | CHAIR |
+| 4001 | instructor4001@planner.test | Instructor-4001 | INSTRUCTOR |
+| 9001 | admin9001@planner.test | Admin-9001 | ADMIN |
+
+Student ids match `completed_courses.csv`. Signing in sets `session["user_id"]` to the user id (an int).
+
+### Protecting a page
+
+```python
+from controllers.auth import permission_required
+
+@my_bp.route("/my-page")
+@permission_required("resource", "action")   # e.g. ("terms", "manage")
+def my_page():
+    scope = g.permission_scope   # "OWN", "ADVISEES", "DEPARTMENT" or "ALL"
+```
+
+Not signed in gives HTTP 401, a missing permission gives HTTP 403 and an audit-log entry.
+Add a row to `permissions.csv` and `role_permissions.csv` for each new resource/action.
+
 ## Rules for prerequisites and grades (team decisions for SRS FR-02)
 
 - Grades use the 4.0 scale: A 4.0, A- 3.7, B+ 3.3, B 3.0, B- 2.7, C+ 2.3, C 2.0,

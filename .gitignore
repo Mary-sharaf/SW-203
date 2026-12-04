@@ -4,3 +4,6 @@ __pycache__/
 venv/
 .venv/
 .env
+
+# Audit log written while the app runs (FR-19); created on first write
+src/data/audit_logs.csv

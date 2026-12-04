@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>Sign In</h1>
+
+  {% if login_failed %}
+    <p class="message message-error" role="alert">The email or password is incorrect.</p>
+  {% elif load_failed %}
+    <p class="message message-error" role="alert">
+      Sign-in is not available right now because the account data could not be loaded. Please try again.
+    </p>
+  {% endif %}
+
+  <form class="search-form" method="post" action="{{ url_for('auth.sign_in') }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required
+             maxlength="255" value="{{ email }}">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="button" type="submit">Sign in</button>
+  </form>
+{% endblock %}

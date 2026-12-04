@@ -176,3 +176,11 @@ td {
   margin: 0 auto;
   padding: 24px;
 }
+
+/* Sign-out form in the navigation bar (FR-19) */
+.nav-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
