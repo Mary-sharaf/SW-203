@@ -10,3 +10,7 @@ permission_id,resource,action,scope,description
 9,audit_log,view,ALL,View the audit log.
 10,registration,check,OWN,See whether my registration window is open.
 11,schedule,export,OWN,Export my schedule plan as a PDF.
+12,schedule,view,OWN,View my schedule workspace with its validation summary and conflict results.
+13,schedule,save,OWN,Save my proposed schedule.
+14,schedule,load,OWN,Load my saved schedule into the workspace.
+15,schedule,clear,OWN,Clear my schedule workspace.

@@ -37,6 +37,17 @@ Each file has a header row. Column names follow the Phase 3 data dictionary.
 Term start and end dates are edited on the Terms page, which rewrites those two columns of
 `terms.csv` and keeps every other column as it is.
 
+## Files (owner: Member 3, FR-11 and FR-12)
+
+| File | Columns | Purpose |
+|---|---|---|
+| `draft_schedules.csv` | draft_id, student_id, term_id, name, created_at, updated_at | The saved schedule of a student for a term. At most one row per student and term. Created on the first save and not committed (`.gitignore`). |
+| `draft_schedule_items.csv` | draft_id, section_id | The sections of a saved schedule. Created on the first save and not committed. |
+
+Saving replaces the sections of the existing row. A missing file means nothing is saved yet;
+a damaged file is a data failure. `src/data/permissions.csv` also lists the student permissions
+`schedule/view`, `schedule/save`, `schedule/load` and `schedule/clear` (ids 12 to 15).
+
 ### Test accounts (sample data only)
 
 | User id | Email | Password | Role |

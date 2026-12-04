@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Clear Schedule - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>Clear Schedule</h1>
+  <p class="message message-notice" role="alert">
+    Remove all {{ count }} selected section{{ "" if count == 1 else "s" }} from your {{ term.name }} workspace?
+    Your saved schedule is not deleted.
+  </p>
+  <div class="button-row">
+    <form method="post" action="{{ url_for('schedule_manage.clear_schedule') }}">
+      <input type="hidden" name="term_id" value="{{ term.term_id }}">
+      <input type="hidden" name="confirm" value="yes">
+      <button class="button button-danger" type="submit">Yes, clear the workspace</button>
+    </form>
+    <a class="button button-outline" href="{{ url_for('schedule_manage.show_schedule_page', term_id=term.term_id) }}">Cancel</a>
+  </div>
+{% endblock %}

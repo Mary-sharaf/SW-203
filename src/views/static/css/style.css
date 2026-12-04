@@ -184,3 +184,36 @@ td {
   gap: 0.5rem;
   margin: 0;
 }
+
+/* Schedule management: save, load, clear and validation (Member 3) */
+.message-success { background: #e2f4ea; color: #0b5e3a; }
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+
+.button-row form {
+  margin: 0;
+}
+
+.button-outline {
+  border: 2px solid #1f3a8a;
+  background: #ffffff;
+  color: #1f3a8a;
+}
+
+.button-danger {
+  border: 2px solid #8a1111;
+  background: #ffffff;
+  color: #8a1111;
+}
+
+.button:disabled {
+  border-color: #9aa3b5;
+  background: #e6e8ee;
+  color: #5b6478;
+  cursor: not-allowed;
+}
