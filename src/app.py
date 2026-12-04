@@ -42,6 +42,7 @@ def create_app(test_config: Optional[Dict[str, Any]] = None) -> Flask:
     app.register_blueprint(course_bp)
     app.register_blueprint(prerequisites_bp)
     app.register_blueprint(gpa_bp)
+    app.register_blueprint(schedule_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(access_bp)
     app.register_blueprint(term_bp)

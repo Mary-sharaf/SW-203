@@ -1,149 +1,222 @@
-"""Time-conflict detection between selected sections (FR-04, UC-04).
+"""Conflict detection algorithm for overlapping weekly section meeting times (FR-04)."""
 
-Used by the validation summary (FR-10) and the conflict results page (FR-09).
-
-Rule (SRS FR-04): two meetings conflict when they are on the same day AND
-start1 < end2 AND start2 < end1. Back-to-back meetings (end1 == start2) do not conflict.
-Overlap interval = [max(start1, start2), min(end1, end2)].
-
-A meeting with a missing or invalid day or time (or start >= end) is never treated as
-conflict-free: its section is reported as "incomplete" while valid conflicts are still listed.
-"""
-import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Sequence, Tuple
+from datetime import datetime
+from typing import Iterable, List, Optional, Sequence, Tuple
 
-from models.course_model import MeetingTime, SectionDetails
+from models.course_model import MeetingTime
 
-VALID_DAYS = ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-_TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
-
-
-@dataclass(frozen=True)
-class Conflict:
-    first_code: str
-    first_section_id: int
-    second_code: str
-    second_section_id: int
-    day: str
-    start: str  # overlap start, "HH:MM"
-    end: str    # overlap end, "HH:MM"
+VALID_DAYS = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"}
 
 
 @dataclass(frozen=True)
-class IncompleteSection:
+class SectionSlot:
     section_id: int
+    section_number: str
     course_code: str
-    reason: str
+    meetings: Tuple[MeetingTime, ...]
+
+
+@dataclass(frozen=True)
+class ConflictDetail:
+    course_code_a: str
+    section_id_a: int
+    section_number_a: str
+    course_code_b: str
+    section_id_b: int
+    section_number_b: str
+    day: str
+    overlap_start: str
+    overlap_end: str
+
+    @property
+    def overlap_interval(self) -> str:
+        return f"{self.overlap_start}-{self.overlap_end}"
 
 
 @dataclass(frozen=True)
 class ConflictReport:
-    conflicts: Tuple[Conflict, ...]
-    incomplete: Tuple[IncompleteSection, ...]
-    sections_checked: int
+    status: str  # "NOTHING_TO_COMPARE" | "NO_CONFLICTS" | "CONFLICTS_FOUND" | "INCOMPLETE"
+    message: str
+    conflicts: Tuple[ConflictDetail, ...]
+    incomplete_section_ids: Tuple[int, ...]
 
-    @property
-    def nothing_to_compare(self) -> bool:
-        """Fewer than two sections: there is no pair to compare."""
-        return self.sections_checked < 2
 
-    @property
-    def is_complete(self) -> bool:
-        return len(self.incomplete) == 0
+@dataclass(frozen=True)
+class _ParsedMeeting:
+    section_id: int
+    section_number: str
+    course_code: str
+    day: str
+    start_minutes: int
+    end_minutes: int
 
-    @property
-    def conflict_free(self) -> bool:
-        """True only when pairs were compared, all data was valid and nothing overlaps."""
-        return self.is_complete and not self.conflicts and not self.nothing_to_compare
+
+def _parse_minutes(value: Optional[str]) -> Optional[int]:
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    for fmt in ("%H:%M", "%H:%M:%S"):
+        try:
+            dt = datetime.strptime(text, fmt)
+            return dt.hour * 60 + dt.minute
+        except ValueError:
+            continue
+    return None
+
+
+def _format_minutes(minutes: int) -> str:
+    hours, mins = divmod(minutes, 60)
+    return f"{hours:02d}:{mins:02d}"
 
 
 class ConflictDetector:
-    """Pure calculation. It reads and changes no stored data (SRS GR-3)."""
+    """Checks pairs of selected sections for same-day meeting overlaps (FR-04)."""
 
-    def detect(self, sections: Sequence[SectionDetails]) -> ConflictReport:
-        unique = _without_repeats(sections)
-        valid_meetings: Dict[int, List[Tuple[str, int, int]]] = {}
-        incomplete: List[IncompleteSection] = []
+    def is_overlapping(
+        self,
+        day_a: str,
+        start_a: int,
+        end_a: int,
+        day_b: str,
+        start_b: int,
+        end_b: int,
+    ) -> bool:
+        if day_a != day_b:
+            return False
+        # Back-to-back meetings (end_a == start_b or end_b == start_a) are not a conflict.
+        return start_a < end_b and start_b < end_a
 
-        for details in unique:
-            section_id = details.section.section_id
-            meetings, reason = _validate_meetings(details.section.meetings)
-            valid_meetings[section_id] = meetings
-            if reason is not None:
-                incomplete.append(IncompleteSection(section_id, details.code, reason))
+    def compute_overlap_interval(
+        self, start_a: int, end_a: int, start_b: int, end_b: int
+    ) -> Tuple[str, str]:
+        overlap_start = max(start_a, start_b)
+        overlap_end = min(end_a, end_b)
+        return _format_minutes(overlap_start), _format_minutes(overlap_end)
 
-        conflicts: List[Conflict] = []
-        for index, first in enumerate(unique):
-            for second in unique[index + 1:]:
-                conflicts.extend(_compare(first, second, valid_meetings))
-
-        return ConflictReport(tuple(conflicts), tuple(incomplete), len(unique))
-
-
-def _without_repeats(sections: Sequence[SectionDetails]) -> List[SectionDetails]:
-    seen = set()
-    result = []
-    for details in sections:
-        if details.section.section_id not in seen:
-            seen.add(details.section.section_id)
-            result.append(details)
-    return result
-
-
-def _validate_meetings(
-    meetings: Sequence[MeetingTime],
-) -> Tuple[List[Tuple[str, int, int]], Optional[str]]:
-    """Return the usable meetings as (day, start, end) in minutes, and why any were unusable."""
-    if len(meetings) == 0:
-        return [], "no meeting times recorded"
-
-    usable: List[Tuple[str, int, int]] = []
-    problems: List[str] = []
-    for meeting in meetings:
-        start = _to_minutes(meeting.start_time)
-        end = _to_minutes(meeting.end_time)
-        if meeting.day not in VALID_DAYS:
-            problems.append("invalid day " + repr(meeting.day))
-        elif start is None or end is None:
-            problems.append(meeting.day + " time not recorded or invalid")
-        elif start >= end:
-            problems.append(meeting.day + " start time is not before end time")
-        else:
-            usable.append((meeting.day, start, end))
-    return usable, ("; ".join(problems) if problems else None)
-
-
-def _to_minutes(value: Optional[str]) -> Optional[int]:
-    match = _TIME_PATTERN.match((value or "").strip())
-    if match is None:
-        return None
-    return int(match.group(1)) * 60 + int(match.group(2))
-
-
-def _to_text(minutes: int) -> str:
-    return str(minutes // 60).zfill(2) + ":" + str(minutes % 60).zfill(2)
-
-
-def _compare(
-    first: SectionDetails,
-    second: SectionDetails,
-    valid_meetings: Dict[int, List[Tuple[str, int, int]]],
-) -> List[Conflict]:
-    found = []
-    for day1, start1, end1 in valid_meetings[first.section.section_id]:
-        for day2, start2, end2 in valid_meetings[second.section.section_id]:
-            if day1 == day2 and start1 < end2 and start2 < end1:
-                found.append(
-                    Conflict(
-                        first_code=first.code,
-                        first_section_id=first.section.section_id,
-                        second_code=second.code,
-                        second_section_id=second.section.section_id,
-                        day=day1,
-                        start=_to_text(max(start1, start2)),
-                        end=_to_text(min(end1, end2)),
-                    )
+    def detect_conflicts(self, sections: Iterable[SectionSlot]) -> ConflictReport:
+        section_list = list(sections)
+        if len(section_list) < 2:
+            incomplete_ids = self._collect_incomplete_ids(section_list)
+            if incomplete_ids:
+                ids_text = ", ".join(str(i) for i in incomplete_ids)
+                return ConflictReport(
+                    status="INCOMPLETE",
+                    message=f"Incomplete check: invalid or missing meeting time for section(s) {ids_text}.",
+                    conflicts=(),
+                    incomplete_section_ids=tuple(incomplete_ids),
                 )
-    found.sort(key=lambda conflict: (VALID_DAYS.index(conflict.day), conflict.start))
-    return found
+            return ConflictReport(
+                status="NOTHING_TO_COMPARE",
+                message="Nothing to compare.",
+                conflicts=(),
+                incomplete_section_ids=(),
+            )
+
+        valid_meetings: List[_ParsedMeeting] = []
+        incomplete_set = set()
+
+        for sec in section_list:
+            if not sec.meetings:
+                incomplete_set.add(sec.section_id)
+                continue
+            for m in sec.meetings:
+                day = (m.day or "").strip().upper()
+                start_min = _parse_minutes(m.start_time)
+                end_min = _parse_minutes(m.end_time)
+                if (
+                    day not in VALID_DAYS
+                    or start_min is None
+                    or end_min is None
+                    or start_min >= end_min
+                ):
+                    incomplete_set.add(sec.section_id)
+                else:
+                    valid_meetings.append(
+                        _ParsedMeeting(
+                            section_id=sec.section_id,
+                            section_number=sec.section_number,
+                            course_code=sec.course_code,
+                            day=day,
+                            start_minutes=start_min,
+                            end_minutes=end_min,
+                        )
+                    )
+
+        conflicts: List[ConflictDetail] = []
+        total = len(valid_meetings)
+        for i in range(total):
+            a = valid_meetings[i]
+            for j in range(i + 1, total):
+                b = valid_meetings[j]
+                if a.section_id == b.section_id:
+                    continue
+                if self.is_overlapping(
+                    a.day, a.start_minutes, a.end_minutes,
+                    b.day, b.start_minutes, b.end_minutes,
+                ):
+                    ov_start, ov_end = self.compute_overlap_interval(
+                        a.start_minutes, a.end_minutes, b.start_minutes, b.end_minutes
+                    )
+                    conflicts.append(
+                        ConflictDetail(
+                            course_code_a=a.course_code,
+                            section_id_a=a.section_id,
+                            section_number_a=a.section_number,
+                            course_code_b=b.course_code,
+                            section_id_b=b.section_id,
+                            section_number_b=b.section_number,
+                            day=a.day,
+                            overlap_start=ov_start,
+                            overlap_end=ov_end,
+                        )
+                    )
+
+        incomplete_ids_tuple = tuple(sorted(incomplete_set))
+        conflicts_tuple = tuple(conflicts)
+
+        if incomplete_ids_tuple:
+            ids_text = ", ".join(str(i) for i in incomplete_ids_tuple)
+            msg = f"Incomplete check: affected sections {ids_text}."
+            if conflicts_tuple:
+                msg += f" {len(conflicts_tuple)} conflict(s) found."
+            return ConflictReport(
+                status="INCOMPLETE",
+                message=msg,
+                conflicts=conflicts_tuple,
+                incomplete_section_ids=incomplete_ids_tuple,
+            )
+
+        if conflicts_tuple:
+            return ConflictReport(
+                status="CONFLICTS_FOUND",
+                message=f"{len(conflicts_tuple)} schedule conflict(s) detected.",
+                conflicts=conflicts_tuple,
+                incomplete_section_ids=(),
+            )
+
+        return ConflictReport(
+            status="NO_CONFLICTS",
+            message="No conflicts detected.",
+            conflicts=(),
+            incomplete_section_ids=(),
+        )
+
+    @staticmethod
+    def _collect_incomplete_ids(sections: Sequence[SectionSlot]) -> List[int]:
+        bad: List[int] = []
+        for sec in sections:
+            if not sec.meetings:
+                if sec.section_id not in bad:
+                    bad.append(sec.section_id)
+                continue
+            for m in sec.meetings:
+                day = (m.day or "").strip().upper()
+                start_min = _parse_minutes(m.start_time)
+                end_min = _parse_minutes(m.end_time)
+                if day not in VALID_DAYS or start_min is None or end_min is None or start_min >= end_min:
+                    if sec.section_id not in bad:
+                        bad.append(sec.section_id)
+        return bad
