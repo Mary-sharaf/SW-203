@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+
+{% block title %}Terms &amp; Registration - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>Terms &amp; Registration Windows</h1>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      The terms could not be loaded. No data is shown.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    {% with messages = get_flashed_messages() %}
+      {% for text in messages %}
+        <p class="message message-info" role="status">{{ text }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% if error %}
+      <p class="message message-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <p class="hint">
+      Server time: {{ server_time }}. Windows open and close by this clock.
+      Every change on this page is recorded in the audit log.
+    </p>
+
+    <h2>Term dates</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Term</th><th>Status</th><th>Start, end and add/drop deadline</th></tr>
+        </thead>
+        <tbody>
+          {% for term in terms %}
+            <tr>
+              <td>{{ term.name }}</td>
+              <td>{{ term.status }}</td>
+              <td>
+                <form class="nav-form" method="post"
+                      action="{{ url_for('terms.change_term_dates', term_id=term.term_id) }}">
+                  <input type="date" name="start_date" value="{{ term.start_date }}" required
+                         aria-label="Start date of {{ term.name }}">
+                  <input type="date" name="end_date" value="{{ term.end_date }}" required
+                         aria-label="End date of {{ term.name }}">
+                  <input type="date" name="add_drop_deadline" value="{{ term.add_drop_deadline or '' }}" required
+                         aria-label="Add/drop deadline of {{ term.name }}">
+                  <button class="button" type="submit">Save</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Registration windows</h2>
+    {% if windows %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Term</th><th>Opens</th><th>Closes</th><th>Earned credits</th><th></th></tr>
+          </thead>
+          <tbody>
+            {% for window in windows %}
+              <tr>
+                <td>{{ window.window_id }}</td>
+                <td>{{ term_names.get(window.term_id, "not available") }}</td>
+                <td>{{ window.opens_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                <td>{{ window.closes_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                <td>{{ window.credit_range }}</td>
+                <td>
+                  <form method="post"
+                        action="{{ url_for('terms.remove_registration_window', window_id=window.window_id) }}">
+                    <button class="button" type="submit"
+                            aria-label="Remove registration window {{ window.window_id }}">Remove</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="message message-notice">No registration windows are set, so registration is closed for every term.</p>
+    {% endif %}
+
+    <h2>Add a registration window</h2>
+    <form class="search-form" method="post" action="{{ url_for('terms.add_registration_window') }}">
+      <div class="field">
+        <label for="term_id">Term</label>
+        <select id="term_id" name="term_id" required>
+          <option value="">Select a term</option>
+          {% for term in terms %}
+            <option value="{{ term.term_id }}">{{ term.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="opens_at">Opens</label>
+        <input id="opens_at" name="opens_at" type="datetime-local" required>
+      </div>
+      <div class="field">
+        <label for="closes_at">Closes</label>
+        <input id="closes_at" name="closes_at" type="datetime-local" required>
+      </div>
+      <div class="field">
+        <label for="min_earned_credits">Minimum earned credits</label>
+        <input id="min_earned_credits" name="min_earned_credits" type="number" min="0" value="0">
+      </div>
+      <div class="field">
+        <label for="max_earned_credits">Maximum earned credits (empty = no limit)</label>
+        <input id="max_earned_credits" name="max_earned_credits" type="number" min="0">
+      </div>
+      <button class="button" type="submit">Add window</button>
+    </form>
+  {% endif %}
+{% endblock %}

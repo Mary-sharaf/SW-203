@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+
+{% block title %}Access Control - Academic Planner{% endblock %}
+
+{% block content %}
+  <h1>Access Control</h1>
+
+  {% if load_failed %}
+    <div class="message message-error" role="alert">
+      The roles and permissions could not be loaded. No data is shown.
+      <a class="button" href="{{ retry_url }}">Retry</a>
+    </div>
+  {% else %}
+    {% with messages = get_flashed_messages() %}
+      {% for text in messages %}
+        <p class="message message-info" role="status">{{ text }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% if error %}
+      <p class="message message-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <p class="hint">
+      Every protected action is denied unless the user's role holds a matching permission.
+      Every change on this page is recorded in the audit log.
+    </p>
+
+    <h2>Grant a permission</h2>
+    <form class="search-form" method="post" action="{{ url_for('access.give_permission') }}">
+      <div class="field">
+        <label for="role_code">Role</label>
+        <select id="role_code" name="role_code" required>
+          <option value="">Select a role</option>
+          {% for role in roles %}
+            <option value="{{ role.role_code }}">{{ role.role_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="permission_id">Permission (resource / action / scope)</label>
+        <select id="permission_id" name="permission_id" required>
+          <option value="">Select a permission</option>
+          {% for permission in permissions %}
+            <option value="{{ permission.permission_id }}">{{ permission.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="button" type="submit">Grant</button>
+    </form>
+
+    <h2>Current mappings</h2>
+    {% for role in roles %}
+      <h3>{{ role.role_name }}</h3>
+      {% set role_mappings = mappings | selectattr("role.role_code", "equalto", role.role_code) | list %}
+      {% if role_mappings %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Resource</th><th>Action</th><th>Scope</th><th>Description</th><th></th></tr></thead>
+            <tbody>
+              {% for mapping in role_mappings %}
+                <tr>
+                  <td>{{ mapping.permission.resource }}</td>
+                  <td>{{ mapping.permission.action }}</td>
+                  <td>{{ mapping.permission.scope }}</td>
+                  <td>{{ mapping.permission.description or "not available" }}</td>
+                  <td>
+                    <form method="post" action="{{ url_for('access.take_permission') }}">
+                      <input type="hidden" name="role_code" value="{{ role.role_code }}">
+                      <input type="hidden" name="permission_id" value="{{ mapping.permission.permission_id }}">
+                      <button class="button" type="submit"
+                              aria-label="Remove {{ mapping.permission.label }} from {{ role.role_name }}">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="message message-notice">This role has no permissions, so all its actions are denied.</p>
+      {% endif %}
+    {% endfor %}
+  {% endif %}
+{% endblock %}

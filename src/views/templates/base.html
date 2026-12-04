@@ -13,6 +13,24 @@
       <a href="{{ url_for('courses.offerings') }}">Course Offerings</a>
       <a href="{{ url_for('prerequisites.check_page') }}">Prerequisite Check</a>
       <a href="{{ url_for('gpa.estimate') }}">GPA Estimate</a>
+      {% if current_user and current_user.role_code == "STUDENT" %}
+        <a href="{{ url_for('terms.show_my_registration_status') }}">My Registration</a>
+        <a href="{{ url_for('schedule.show_export_page') }}">Export Schedule</a>
+      {% endif %}
+      {% if current_user and current_user.role_code in ("ADMIN", "CHAIR") %}
+        <a href="{{ url_for('terms.show_term_settings_page') }}">Terms</a>
+      {% endif %}
+      {% if current_user and current_user.role_code == "ADMIN" %}
+        <a href="{{ url_for('access.show_access_control_page') }}">Access Control</a>
+      {% endif %}
+      {% if current_user %}
+        <form class="nav-form" method="post" action="{{ url_for('auth.sign_out') }}">
+          <span>{{ current_user.full_name }}</span>
+          <button class="button" type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('auth.sign_in') }}">Sign in</a>
+      {% endif %}
     </nav>
   </header>
 

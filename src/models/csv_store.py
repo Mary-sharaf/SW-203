@@ -1,4 +1,4 @@
-"""Shared helper for reading the CSV data files."""
+"""Shared helper for reading and writing the CSV data files."""
 import csv
 import os
 from typing import Dict, List, Optional
@@ -16,6 +16,42 @@ def read_rows(data_dir: str, file_name: str) -> List[Dict[str, str]]:
             return list(csv.DictReader(handle))
     except (OSError, csv.Error, UnicodeDecodeError) as error:
         raise DataSourceError("Could not read " + file_name) from error
+
+
+def write_rows(
+    data_dir: str, file_name: str, fieldnames: List[str], rows: List[Dict[str, str]]
+) -> None:
+    """Replace a CSV file with the given rows.
+
+    The rows go to a temporary file first, which then replaces the old file in one step,
+    so a failed write never leaves a half-written file behind.
+    """
+    path = os.path.join(data_dir, file_name)
+    temp_path = path + ".tmp"
+    try:
+        with open(temp_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+        os.replace(temp_path, path)
+    except (OSError, csv.Error) as error:
+        raise DataSourceError("Could not write " + file_name) from error
+
+
+def append_row(
+    data_dir: str, file_name: str, fieldnames: List[str], row: Dict[str, str]
+) -> None:
+    """Add one row at the end of a CSV file. The file and its header are created if missing."""
+    path = os.path.join(data_dir, file_name)
+    try:
+        is_new = not os.path.exists(path) or os.path.getsize(path) == 0
+        with open(path, "a", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+            if is_new:
+                writer.writeheader()
+            writer.writerow(row)
+    except (OSError, csv.Error) as error:
+        raise DataSourceError("Could not write " + file_name) from error
 
 
 def to_int(value: str, field: str) -> int:
